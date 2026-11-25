@@ -1,0 +1,12 @@
+DB_URL=jdbc:postgresql://<host>:5432/postgres?sslmode=require
+DB_USERNAME=<database-user>
+DB_PASSWORD=<database-password>
+JWT_SECRET=<base64-or-long-random-secret-at-least-32-bytes>
+
+# Optional mail delivery. Leave MAIL_HOST empty to log reset links to the backend console.
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM=no-reply@relieflink.local
+RESET_URL=http://localhost:5173/reset-password

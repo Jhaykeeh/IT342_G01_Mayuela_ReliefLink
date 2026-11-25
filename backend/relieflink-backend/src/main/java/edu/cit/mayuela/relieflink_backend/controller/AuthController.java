@@ -2,6 +2,7 @@ package edu.cit.mayuela.relieflink_backend.controller;
 
 import edu.cit.mayuela.relieflink_backend.dto.*;
 import edu.cit.mayuela.relieflink_backend.service.AuthService;
+import edu.cit.mayuela.relieflink_backend.service.PasswordResetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest req) {
@@ -36,5 +38,17 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(Authentication auth) {
         return authService.getByEmail(auth.getName());
+    }
+
+    @PostMapping("/forgot-password")
+    public Map<String, String> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        passwordResetService.requestReset(req.email());
+        return Map.of("message", "If an account exists for that email, a password reset link has been sent.");
+    }
+
+    @PostMapping("/reset-password")
+    public Map<String, String> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        passwordResetService.resetPassword(req.token(), req.newPassword());
+        return Map.of("message", "Password reset successfully. Please log in with your new password.");
     }
 }

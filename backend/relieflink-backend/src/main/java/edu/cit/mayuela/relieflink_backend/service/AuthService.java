@@ -60,6 +60,39 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
     }
 
+    @Transactional
+    public UserResponse updateProfile(String email, ProfileUpdateRequest req) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        user.setFullName(req.fullName().trim());
+        String contact = req.contactNumber();
+        user.setContactNumber(contact == null || contact.isBlank() ? null : contact.trim());
+        return toResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(String email, String token, ChangePasswordRequest req) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+        }
+        if (!req.newPassword().equals(req.confirmPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match");
+        }
+        if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password must be different from the current password");
+        }
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        userRepository.save(user);
+
+        Claims claims = jwtService.parse(token);
+        String jti = claims.getId();
+        if (!revokedTokenRepository.existsById(jti)) {
+            revokedTokenRepository.save(new RevokedToken(jti, claims.getExpiration().toInstant()));
+        }
+    }
+
     private UserResponse toResponse(User u) {
         return new UserResponse(u.getId(), u.getFullName(), u.getEmail(), u.getRole(),
                 u.getContactNumber(), u.getCreatedAt());
