@@ -34,6 +34,20 @@ export function AuthProvider({ children }) {
 
   const register = (payload) => api.post('/api/auth/register', payload);
 
+  const updateUser = (updated) => {
+    if (!updated) return;
+    const next = {
+      id: updated.id,
+      fullName: updated.fullName,
+      email: updated.email,
+      role: updated.role,
+      contactNumber: updated.contactNumber,
+      createdAt: updated.createdAt,
+    };
+    localStorage.setItem('user', JSON.stringify(next));
+    setUser(next);
+  };
+
   const logout = async () => {
     try {
       await api.post('/api/auth/logout');
@@ -45,7 +59,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

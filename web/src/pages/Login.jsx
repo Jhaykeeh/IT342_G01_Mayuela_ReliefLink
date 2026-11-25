@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import Alert from '../components/Alert';
+import AuthLayout from '../components/AuthLayout';
+import Button from '../components/Button';
+import Input from '../components/Input';
+import PasswordInput from '../components/PasswordInput';
 import { useAuth, dashboardPath } from '../context/AuthContext';
 
 export default function Login() {
@@ -7,20 +12,26 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (token && user) return <Navigate to={dashboardPath(user.role)} replace />;
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    setForm((current) => ({ ...current, [e.target.name]: e.target.value }));
+    setErrors((current) => ({ ...current, [e.target.name]: undefined }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const fieldErrors = {};
+    if (!form.email.trim()) fieldErrors.email = 'Email is required';
+    if (!form.password) fieldErrors.password = 'Password is required';
+    setErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length) return;
+
     setError('');
-    if (!form.email || !form.password) {
-      setError('Email and password are required');
-      return;
-    }
     setLoading(true);
     try {
       const u = await login(form.email, form.password);
@@ -33,18 +44,38 @@ export default function Login() {
   };
 
   return (
-    <div className="card auth-card">
-      <h2>Login to ReliefLink</h2>
-      {location.state?.message && <p className="success">{location.state.message}</p>}
-      {error && <p className="error">{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <label>Email</label>
-        <input type="email" name="email" value={form.email} onChange={handleChange} />
-        <label>Password</label>
-        <input type="password" name="password" value={form.password} onChange={handleChange} />
-        <button type="submit" disabled={loading}>{loading ? 'Logging in...' : 'Login'}</button>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to continue to ReliefLink."
+      footer={<p className="auth-footer">New to ReliefLink? <Link to="/register">Create an account</Link></p>}
+    >
+      {location.state?.message && <Alert variant="success">{location.state.message}</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
+      <form onSubmit={handleSubmit} noValidate>
+        <Input
+          label="Email"
+          type="email"
+          name="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={form.email}
+          onChange={handleChange}
+          error={errors.email}
+        />
+        <PasswordInput
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+        />
+        <div className="auth-links"><Link to="/forgot-password">Forgot password?</Link></div>
+        <Button type="submit" loading={loading} className="btn--block">
+          {loading ? 'Signing in...' : 'Sign in'}
+        </Button>
       </form>
-      <p>No account? <Link to="/register">Register</Link></p>
-    </div>
+    </AuthLayout>
   );
 }
