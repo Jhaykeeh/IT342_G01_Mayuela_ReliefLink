@@ -41,6 +41,31 @@ Enable the **Maps JavaScript API**, **Places API**, and **Geocoding API** in Goo
 
 The interactive map is available at `/map` for requesters, donors, and admins, and `/requests` has a List/Map toggle. The submission form at `/requests/new` uses Places autocomplete, a click/drag map picker, reverse geocoding, and browser geolocation. If the key is missing, the map APIs fail, or the browser is offline, the UI falls back to manual location/coordinate entry and the list view.
 
+## In-kind donations (Feature 6)
+
+Donors can open an approved or in-progress request at `/requests/:id` and choose **In-kind donation**. The modal lets them select items from the request's needed resources or add custom items, enter quantities and units, and include optional delivery/dropoff notes.
+
+New in-kind donations are saved with `donation_type = IN_KIND`, `amount = 0`, and `status = RECORDED`. The UI confirms that the pledge is recorded and awaiting administrator confirmation. Administrators can then move the record to `CONFIRMED` or `CANCELLED` through the API. Confirmed and recorded items contribute to the request's donation progress.
+
+Endpoints:
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/api/donations/in-kind` | DONOR | Record one or more physical items for an approved/in-progress request |
+| PATCH | `/api/admin/donations/{donationId}/confirm` | ADMIN | Confirm or cancel a recorded in-kind donation |
+
+Example JSON:
+
+```json
+POST /api/donations/in-kind
+{"requestId":1,"items":[{"itemName":"Bottled water","quantity":20,"unit":"boxes"}],"deliveryNotes":"Drop off at the barangay hall before 5 PM."}
+
+PATCH /api/admin/donations/1/confirm
+{"status":"CONFIRMED"}
+```
+
+The `PATCH` body is optional and defaults to `CONFIRMED`; use `{"status":"CANCELLED"}` to cancel. Donation records are stored in the new `donations` and `in_kind_donation_items` tables created by `ddl-auto=update`.
+
 ## Configuration and email
 
 `application.properties` contains safe placeholders only. Values come from environment variables or the gitignored `application-local.properties`:
@@ -79,6 +104,13 @@ Increment 2 (new):
 | PUT | `/api/users/me/password` | Bearer | Change password; validates current, confirm, and difference; revokes the current JWT |
 | POST | `/api/auth/forgot-password` | public | Always returns the same 200 message; emails/logs a single-use 15-minute link |
 | POST | `/api/auth/reset-password` | public | Consumes the token and sets a new password (8-72 chars) |
+
+Feature 6 (in-kind donations):
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/api/donations/in-kind` | DONOR | Record in-kind items for an approved/in-progress request; status starts as `RECORDED` |
+| PATCH | `/api/admin/donations/{donationId}/confirm` | ADMIN | Move a recorded in-kind donation to `CONFIRMED` or `CANCELLED` |
 
 Example JSON bodies:
 
