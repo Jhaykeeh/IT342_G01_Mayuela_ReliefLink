@@ -183,9 +183,9 @@ export default function RequestDetails() {
                     <div className="donation-options">
                       <Link
                         className="donation-option"
-                        to={`/donor/donations?requestId=${request.id}&type=financial`}
+                        to={`/donor/donations?requestId=${request.id}&type=monetary`}
                       >
-                        <strong>Financial donation</strong>
+                        <strong>Monetary donation</strong>
                         <span>Contribute funds toward the requested relief supplies.</span>
                       </Link>
                       <button

@@ -4,6 +4,7 @@ import edu.cit.mayuela.relieflink_backend.dto.DonationResponse;
 import edu.cit.mayuela.relieflink_backend.dto.InKindDonationItemRequest;
 import edu.cit.mayuela.relieflink_backend.dto.InKindDonationItemResponse;
 import edu.cit.mayuela.relieflink_backend.dto.InKindDonationRequest;
+import edu.cit.mayuela.relieflink_backend.dto.MonitoringSummaryResponse;
 import edu.cit.mayuela.relieflink_backend.model.AidRequest;
 import edu.cit.mayuela.relieflink_backend.model.Donation;
 import edu.cit.mayuela.relieflink_backend.model.DonationStatus;
@@ -15,6 +16,8 @@ import edu.cit.mayuela.relieflink_backend.repository.AidRequestRepository;
 import edu.cit.mayuela.relieflink_backend.repository.DonationRepository;
 import edu.cit.mayuela.relieflink_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,10 @@ import java.util.List;
 public class DonationService {
     private static final List<RequestStatus> VERIFIED_ACTIVE_STATUSES =
             List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS);
+    private static final List<RequestStatus> VERIFIED_STATUSES =
+            List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS, RequestStatus.COMPLETED);
+    private static final List<DonationStatus> MONETARY_CONFIRMED_STATUSES =
+            List.of(DonationStatus.CONFIRMED, DonationStatus.PAID);
 
     private final DonationRepository donationRepository;
     private final AidRequestRepository aidRequestRepository;
@@ -87,6 +94,39 @@ public class DonationService {
         return toResponse(donationRepository.save(donation));
     }
 
+    @Transactional(readOnly = true)
+    public Page<DonationResponse> getMyDonations(String donorEmail, DonationStatus status,
+                                                 DonationType donationType, Pageable pageable) {
+        User donor = getUser(donorEmail);
+        return donationRepository.findDonorDonations(donor.getId(), status, donationType, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DonationResponse> getAdminDonations(DonationStatus status, DonationType donationType) {
+        return donationRepository.findAllForMonitoring(status, donationType).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public MonitoringSummaryResponse getMonitoringSummary() {
+        long confirmedMonetaryDonations = donationRepository.countByDonationTypeAndStatusIn(
+                DonationType.MONETARY, MONETARY_CONFIRMED_STATUSES);
+        BigDecimal totalConfirmedMonetaryAmount = donationRepository.sumAmountByTypeAndStatusIn(
+                DonationType.MONETARY, MONETARY_CONFIRMED_STATUSES);
+
+        return new MonitoringSummaryResponse(
+                aidRequestRepository.count(),
+                aidRequestRepository.countByStatus(RequestStatus.PENDING_VERIFICATION),
+                aidRequestRepository.countByStatusIn(VERIFIED_STATUSES),
+                aidRequestRepository.countByStatus(RequestStatus.COMPLETED),
+                totalConfirmedMonetaryAmount == null ? BigDecimal.ZERO : totalConfirmedMonetaryAmount,
+                confirmedMonetaryDonations,
+                donationRepository.countByDonationTypeAndStatus(DonationType.IN_KIND, DonationStatus.RECORDED),
+                donationRepository.countByDonationTypeAndStatus(DonationType.IN_KIND, DonationStatus.CONFIRMED));
+    }
+
     private User getUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
@@ -96,24 +136,29 @@ public class DonationService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private DonationResponse toResponse(Donation donation) {
-        List<InKindDonationItemResponse> items = donation.getItems().stream()
+    private List<InKindDonationItemResponse> toItemResponses(Donation donation) {
+        return donation.getItems().stream()
                 .map(item -> new InKindDonationItemResponse(
                         item.getId(), item.getItemName(), item.getQuantity(), item.getUnit()))
                 .toList();
+    }
 
+    private DonationResponse toResponse(Donation donation) {
         return new DonationResponse(
                 donation.getId(),
                 donation.getAidRequest().getId(),
                 donation.getAidRequest().getReferenceNumber(),
                 donation.getAidRequest().getTitle(),
+                donation.getAidRequest().getLocation(),
                 donation.getDonor().getId(),
                 donation.getDonor().getFullName(),
+                donation.getDonor().getEmail(),
                 donation.getDonationType(),
                 donation.getAmount(),
                 donation.getStatus(),
                 donation.getDeliveryNotes(),
                 donation.getCreatedAt(),
-                items);
+                donation.getUpdatedAt() == null ? donation.getCreatedAt() : donation.getUpdatedAt(),
+                toItemResponses(donation));
     }
 }

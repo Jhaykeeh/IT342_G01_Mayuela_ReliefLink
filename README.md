@@ -66,6 +66,23 @@ PATCH /api/admin/donations/1/confirm
 
 The `PATCH` body is optional and defaults to `CONFIRMED`; use `{"status":"CANCELLED"}` to cancel. Donation records are stored in the new `donations` and `in_kind_donation_items` tables created by `ddl-auto=update`.
 
+## Donation and request monitoring (Feature 7)
+
+Donation records support both `IN_KIND` and `MONETARY` types. Status values are `RECORDED`, `CONFIRMED`, `CANCELLED`, and `PAID`. Every donation response includes the linked request title/location, donor summary, type, amount, status, timestamps, and itemized goods for in-kind donations.
+
+- Donors can view paginated pledge history at `/donor/donations`, filter by status and donation type, inspect itemized goods, and open the linked request.
+- Requesters see enriched tracking at `/requests/my`: aggregated confirmed versus recorded in-kind progress, confirmed/recorded monetary totals, and the donation breakdown per request.
+- Admins can use `/admin/dashboard` and `/admin/donations` for KPI cards, the pending verification queue, and the donation monitoring table with status/type filters plus inline Confirm/Cancel actions.
+
+Endpoints:
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/donations/my?page=0&size=10&status=RECORDED&donationType=IN_KIND` | DONOR | Paginated donor pledge history |
+| GET | `/api/requests/my` | REQUESTER | Requests with donation summary and per-donation breakdown |
+| GET | `/api/admin/monitoring/summary` | ADMIN | Request, monetary, and in-kind monitoring totals |
+| GET | `/api/admin/donations?status=RECORDED&donationType=IN_KIND` | ADMIN | Filtered donation monitoring list |
+
 ## Configuration and email
 
 `application.properties` contains safe placeholders only. Values come from environment variables or the gitignored `application-local.properties`:
@@ -111,6 +128,15 @@ Feature 6 (in-kind donations):
 | --- | --- | --- | --- |
 | POST | `/api/donations/in-kind` | DONOR | Record in-kind items for an approved/in-progress request; status starts as `RECORDED` |
 | PATCH | `/api/admin/donations/{donationId}/confirm` | ADMIN | Move a recorded in-kind donation to `CONFIRMED` or `CANCELLED` |
+
+Feature 7 (donation and request monitoring):
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/donations/my` | DONOR | Paginated donation history; filters: `status`, `donationType`, `page`, `size` |
+| GET | `/api/requests/my` | REQUESTER | Request list enriched with donation summary and breakdown |
+| GET | `/api/admin/monitoring/summary` | ADMIN | Request and donation KPI totals |
+| GET | `/api/admin/donations` | ADMIN | Donation monitoring list; filters: `status`, `donationType` |
 
 Example JSON bodies:
 

@@ -3,6 +3,7 @@ package edu.cit.mayuela.relieflink_backend.controller;
 import edu.cit.mayuela.relieflink_backend.dto.AidRequestCreateRequest;
 import edu.cit.mayuela.relieflink_backend.dto.AidRequestDetailResponse;
 import edu.cit.mayuela.relieflink_backend.dto.AidRequestResponse;
+import edu.cit.mayuela.relieflink_backend.dto.RequesterAidRequestResponse;
 import edu.cit.mayuela.relieflink_backend.dto.VerifiedAidRequestResponse;
 import edu.cit.mayuela.relieflink_backend.model.UrgencyLevel;
 import edu.cit.mayuela.relieflink_backend.service.AidRequestService;
@@ -31,7 +32,7 @@ public class AidRequestController {
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('REQUESTER')")
-    public List<AidRequestResponse> myRequests(Authentication auth) {
+    public List<RequesterAidRequestResponse> myRequests(Authentication auth) {
         return aidRequestService.getMyRequests(auth.getName());
     }
 

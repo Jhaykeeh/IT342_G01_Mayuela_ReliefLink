@@ -2,14 +2,20 @@ package edu.cit.mayuela.relieflink_backend.controller;
 
 import edu.cit.mayuela.relieflink_backend.dto.ConfirmDonationRequest;
 import edu.cit.mayuela.relieflink_backend.dto.DonationResponse;
+import edu.cit.mayuela.relieflink_backend.model.DonationStatus;
+import edu.cit.mayuela.relieflink_backend.model.DonationType;
 import edu.cit.mayuela.relieflink_backend.service.DonationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/donations")
@@ -17,6 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminDonationController {
     private final DonationService donationService;
+
+    @GetMapping
+    public List<DonationResponse> donations(
+            @RequestParam(required = false) DonationStatus status,
+            @RequestParam(required = false) DonationType donationType,
+            @RequestParam(required = false) DonationType type) {
+        return donationService.getAdminDonations(status, donationType == null ? type : donationType);
+    }
 
     @PatchMapping("/{donationId}/confirm")
     public DonationResponse confirmDonation(

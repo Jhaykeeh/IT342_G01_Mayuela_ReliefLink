@@ -12,12 +12,15 @@ public record DonationResponse(
         Long requestId,
         String requestReferenceNumber,
         String requestTitle,
+        String requestLocation,
         Long donorId,
         String donorName,
+        String donorEmail,
         DonationType donationType,
         BigDecimal amount,
         DonationStatus status,
         String deliveryNotes,
         LocalDateTime createdAt,
+        LocalDateTime updatedAt,
         List<InKindDonationItemResponse> items
 ) {}

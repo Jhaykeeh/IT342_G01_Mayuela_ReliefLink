@@ -213,6 +213,9 @@ a:hover { color: var(--accent-dark); text-decoration: underline; }
 .badge--approved, .badge--completed, .badge--low, .badge--confirmed { background: var(--success-soft); color: var(--success); }
 .badge--rejected, .badge--critical, .badge--cancelled { background: var(--error-soft); color: var(--error); }
 .badge--in-progress, .badge--medium { background: var(--info-soft); color: var(--info); }
+.badge--paid { background: var(--success-soft); color: var(--success); }
+.badge--in-kind { background: var(--primary-soft); color: var(--primary-dark); }
+.badge--monetary { background: var(--accent-soft); color: var(--accent-dark); }
 
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
 .brand__mark { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
@@ -602,6 +605,41 @@ a:hover { color: var(--accent-dark); text-decoration: underline; }
   transition: width .3s ease;
 }
 .progress-summary__percent { margin: 0; font-size: 22px; font-weight: 800; color: var(--primary-dark); }
+.progress-summary__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.progress-summary__meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 13px; color: var(--muted); }
+.progress-summary__meta strong { color: var(--primary-dark); }
+
+.donation-breakdown { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.donation-breakdown__item { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.donation-breakdown__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.donation-breakdown__head .request-card__meta { margin-bottom: 0; }
+.donation-breakdown__amount { font-weight: 800; color: var(--primary-dark); font-size: 18px; }
+
+.donation-card__details { display: grid; gap: var(--space-4); }
+.donation-card__label { margin-bottom: var(--space-2); text-transform: uppercase; letter-spacing: .05em; }
+.donation-card__amount { display: grid; gap: 2px; }
+.donation-card__amount strong { font-size: 24px; color: var(--primary-dark); }
+.donation-card__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--surface-muted); }
+
+.monitoring-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.monitoring-toolbar .filter-tabs { margin-bottom: 0; }
+.monitoring-filter { display: grid; gap: var(--space-1); min-width: 190px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.monitoring-filter .input { min-height: 38px; text-transform: none; font-weight: 500; letter-spacing: normal; }
+.monitoring-count { margin-bottom: var(--space-3); }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); margin-top: var(--space-4); }
+
+.stats--monitoring .stat-card__value { font-size: 26px; }
+.stat-card__value--amount { font-size: 20px !important; overflow-wrap: anywhere; }
+
+.table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.data-table { width: 100%; min-width: 920px; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 11px 12px; border-bottom: 1px solid var(--surface-muted); text-align: left; vertical-align: top; }
+.data-table th { background: var(--surface-muted); color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: #f8fbfc; }
+.data-table__stack { display: block; margin-top: 2px; }
+.table-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.request-queue-item:hover { text-decoration: none; }
 
 .view-toggle {
   display: flex;

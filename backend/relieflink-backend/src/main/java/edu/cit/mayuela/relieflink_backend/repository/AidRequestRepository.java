@@ -14,6 +14,10 @@ import java.util.List;
 public interface AidRequestRepository extends JpaRepository<AidRequest, Long> {
     boolean existsByReferenceNumber(String referenceNumber);
 
+    long countByStatus(RequestStatus status);
+
+    long countByStatusIn(Collection<RequestStatus> statuses);
+
     @EntityGraph(attributePaths = "resources")
     List<AidRequest> findByRequesterIdOrderByCreatedAtDesc(Long requesterId);
 
