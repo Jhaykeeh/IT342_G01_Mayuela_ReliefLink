@@ -81,6 +81,9 @@ function DashboardView({ path, description }) {
                 <Link to="/requests/my">Track your submitted requests</Link>
               </>
             )}
+            {data.user.role === 'ADMIN' && (
+              <Link to="/admin/requests">Verify and manage aid requests</Link>
+            )}
             <Link to={`/${data.user.role.toLowerCase()}/profile`}>Manage your profile and password</Link>
             <Link to={`/${data.user.role.toLowerCase()}/dashboard`}>Refresh dashboard overview</Link>
           </div>

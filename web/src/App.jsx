@@ -9,6 +9,7 @@ import ComingSoon from './pages/ComingSoon';
 import Profile from './pages/Profile';
 import SubmitAidRequest from './pages/SubmitAidRequest';
 import MyRequests from './pages/MyRequests';
+import AdminRequests from './pages/AdminRequests';
 import { RequesterDashboard, DonorDashboard, AdminDashboard } from './pages/Dashboard';
 
 const guarded = (role) => (
@@ -46,6 +47,8 @@ export default function App() {
 
       <Route path="/admin" element={guarded('ADMIN')}>
         <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="requests" element={<AdminRequests />} />
+        <Route path="verify" element={<Navigate to="/admin/requests" replace />} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>

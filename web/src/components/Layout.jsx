@@ -22,7 +22,7 @@ const NAV = {
   ],
   ADMIN: [
     ['Dashboard', '/admin/dashboard'],
-    ['Verify Requests', '/admin/verify'],
+    ['Verify Requests', '/admin/requests'],
     ['Donation Records', '/admin/donations'],
     ['Users', '/admin/users'],
     ['Profile', '/admin/profile'],

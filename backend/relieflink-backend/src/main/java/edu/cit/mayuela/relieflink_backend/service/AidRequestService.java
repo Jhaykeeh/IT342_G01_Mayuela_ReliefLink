@@ -1,14 +1,13 @@
 package edu.cit.mayuela.relieflink_backend.service;
 
-import edu.cit.mayuela.relieflink_backend.dto.AidRequestCreateRequest;
-import edu.cit.mayuela.relieflink_backend.dto.AidRequestResponse;
-import edu.cit.mayuela.relieflink_backend.dto.RequestResourceRequest;
-import edu.cit.mayuela.relieflink_backend.dto.RequestResourceResponse;
+import edu.cit.mayuela.relieflink_backend.dto.*;
 import edu.cit.mayuela.relieflink_backend.model.AidRequest;
 import edu.cit.mayuela.relieflink_backend.model.RequestResource;
 import edu.cit.mayuela.relieflink_backend.model.RequestStatus;
+import edu.cit.mayuela.relieflink_backend.model.RequestStatusHistory;
 import edu.cit.mayuela.relieflink_backend.model.User;
 import edu.cit.mayuela.relieflink_backend.repository.AidRequestRepository;
+import edu.cit.mayuela.relieflink_backend.repository.RequestStatusHistoryRepository;
 import edu.cit.mayuela.relieflink_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.time.Year;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,14 +25,16 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AidRequestService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final List<RequestStatus> DONOR_VISIBLE_STATUSES =
+            List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS);
 
     private final AidRequestRepository aidRequestRepository;
+    private final RequestStatusHistoryRepository requestStatusHistoryRepository;
     private final UserRepository userRepository;
 
     @Transactional
     public AidRequestResponse create(String email, AidRequestCreateRequest req) {
-        User requester = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        User requester = getUser(email);
 
         AidRequest request = AidRequest.builder()
                 .requester(requester)
@@ -61,12 +63,98 @@ public class AidRequestService {
 
     @Transactional(readOnly = true)
     public List<AidRequestResponse> getMyRequests(String email) {
-        User requester = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        User requester = getUser(email);
         return aidRequestRepository.findByRequesterIdOrderByCreatedAtDesc(requester.getId())
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminAidRequestResponse> getAdminRequests(RequestStatus status) {
+        List<AidRequest> requests = status == null
+                ? aidRequestRepository.findAllByOrderByCreatedAtDesc()
+                : aidRequestRepository.findByStatusOrderByCreatedAtDesc(status);
+        return requests.stream().map(this::toAdminResponse).toList();
+    }
+
+    @Transactional
+    public AdminAidRequestResponse verify(Long id, String adminEmail, VerifyAidRequestRequest req) {
+        if (req.status() != RequestStatus.APPROVED && req.status() != RequestStatus.REJECTED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verification decision must be APPROVED or REJECTED");
+        }
+        AidRequest request = getRequest(id);
+        if (request.getStatus() != RequestStatus.PENDING_VERIFICATION) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only requests pending verification can be verified");
+        }
+        String remarks = normalize(req.remarks());
+        if (req.status() == RequestStatus.REJECTED && remarks == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Remarks are required when rejecting a request");
+        }
+
+        User admin = getUser(adminEmail);
+        RequestStatus previous = request.getStatus();
+        request.setStatus(req.status());
+        request.setVerifiedBy(admin);
+        request.setRejectionRemarks(req.status() == RequestStatus.REJECTED ? remarks : null);
+        addHistory(request, admin, previous, req.status(), remarks);
+
+        return toAdminResponse(aidRequestRepository.save(request));
+    }
+
+    @Transactional
+    public AdminAidRequestResponse updateStatus(Long id, String adminEmail, UpdateRequestStatusRequest req) {
+        if (req.status() != RequestStatus.IN_PROGRESS && req.status() != RequestStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New status must be IN_PROGRESS or COMPLETED");
+        }
+        AidRequest request = getRequest(id);
+        RequestStatus previous = request.getStatus();
+        boolean allowed = (previous == RequestStatus.APPROVED
+                && (req.status() == RequestStatus.IN_PROGRESS || req.status() == RequestStatus.COMPLETED))
+                || (previous == RequestStatus.IN_PROGRESS && req.status() == RequestStatus.COMPLETED);
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Only approved requests can move to IN_PROGRESS or COMPLETED, and in-progress requests can be completed");
+        }
+
+        User admin = getUser(adminEmail);
+        request.setStatus(req.status());
+        addHistory(request, admin, previous, req.status(), normalize(req.remarks()));
+
+        return toAdminResponse(aidRequestRepository.save(request));
+    }
+
+    @Transactional(readOnly = true)
+    public List<DonorAidRequestResponse> getDonorRequests(RequestStatus status) {
+        if (status != null && !DONOR_VISIBLE_STATUSES.contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Donors can only browse APPROVED or IN_PROGRESS requests");
+        }
+        List<AidRequest> requests = status == null
+                ? aidRequestRepository.findByStatusInOrderByCreatedAtDesc(DONOR_VISIBLE_STATUSES)
+                : aidRequestRepository.findByStatusOrderByCreatedAtDesc(status);
+        return requests.stream().map(this::toDonorResponse).toList();
+    }
+
+    private User getUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+    }
+
+    private AidRequest getRequest(Long id) {
+        return aidRequestRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aid request not found"));
+    }
+
+    private void addHistory(AidRequest request, User admin, RequestStatus previous, RequestStatus next, String remarks) {
+        RequestStatusHistory history = RequestStatusHistory.builder()
+                .aidRequest(request)
+                .updatedBy(admin)
+                .previousStatus(previous)
+                .newStatus(next)
+                .remarks(remarks)
+                .build();
+        request.getStatusHistory().add(requestStatusHistoryRepository.save(history));
     }
 
     private String generateReferenceNumber() {
@@ -84,11 +172,14 @@ public class AidRequestService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private AidRequestResponse toResponse(AidRequest request) {
-        List<RequestResourceResponse> resources = request.getResources().stream()
+    private List<RequestResourceResponse> toResourceResponses(AidRequest request) {
+        return request.getResources().stream()
                 .map(item -> new RequestResourceResponse(
                         item.getId(), item.getResourceName(), item.getQuantityNeeded(), item.getUnit()))
                 .toList();
+    }
+
+    private AidRequestResponse toResponse(AidRequest request) {
         return new AidRequestResponse(
                 request.getId(),
                 request.getReferenceNumber(),
@@ -102,6 +193,60 @@ public class AidRequestService {
                 request.getAttachmentUrl(),
                 request.getRejectionRemarks(),
                 request.getCreatedAt(),
-                resources);
+                toResourceResponses(request));
+    }
+
+    private AdminAidRequestResponse toAdminResponse(AidRequest request) {
+        List<RequestStatusHistoryResponse> history = request.getStatusHistory().stream()
+                .sorted(Comparator.comparing(RequestStatusHistory::getUpdatedAt)
+                        .thenComparing(RequestStatusHistory::getId))
+                .map(item -> new RequestStatusHistoryResponse(
+                        item.getId(),
+                        item.getPreviousStatus(),
+                        item.getNewStatus(),
+                        item.getRemarks(),
+                        item.getUpdatedAt(),
+                        item.getUpdatedBy().getId(),
+                        item.getUpdatedBy().getFullName()))
+                .toList();
+
+        return new AdminAidRequestResponse(
+                request.getId(),
+                request.getReferenceNumber(),
+                request.getTitle(),
+                request.getDescription(),
+                request.getLocation(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getUrgencyLevel(),
+                request.getStatus(),
+                request.getAttachmentUrl(),
+                request.getRejectionRemarks(),
+                request.getCreatedAt(),
+                toUserResponse(request.getRequester()),
+                request.getVerifiedBy() == null ? null : toUserResponse(request.getVerifiedBy()),
+                toResourceResponses(request),
+                history);
+    }
+
+    private DonorAidRequestResponse toDonorResponse(AidRequest request) {
+        return new DonorAidRequestResponse(
+                request.getId(),
+                request.getReferenceNumber(),
+                request.getTitle(),
+                request.getDescription(),
+                request.getLocation(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getUrgencyLevel(),
+                request.getStatus(),
+                request.getAttachmentUrl(),
+                request.getCreatedAt(),
+                request.getRequester().getFullName(),
+                toResourceResponses(request));
+    }
+
+    private RequestUserResponse toUserResponse(User user) {
+        return new RequestUserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getContactNumber());
     }
 }
