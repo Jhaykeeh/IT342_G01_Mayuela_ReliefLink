@@ -18,6 +18,5 @@ public record VerifiedAidRequestResponse(
         RequestStatus status,
         String attachmentUrl,
         LocalDateTime createdAt,
-        String requesterName,
         List<RequestResourceResponse> resources
 ) {}

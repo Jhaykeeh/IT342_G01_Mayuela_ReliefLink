@@ -76,6 +76,7 @@ function DashboardView({ path, description }) {
         <Card title="Quick links">
           <div className="detail-list">
             <Link to="/requests">Browse verified aid requests</Link>
+            <Link to="/map">View aid requests on the map</Link>
             {data.user.role === 'REQUESTER' && (
               <>
                 <Link to="/requests/new">Submit a new aid request</Link>

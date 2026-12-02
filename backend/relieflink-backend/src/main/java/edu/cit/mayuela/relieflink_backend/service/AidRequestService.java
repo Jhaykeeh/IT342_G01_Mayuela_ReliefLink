@@ -281,7 +281,6 @@ public class AidRequestService {
                 request.getStatus(),
                 request.getAttachmentUrl(),
                 request.getCreatedAt(),
-                request.getRequester().getFullName(),
                 toResourceResponses(request));
     }
 

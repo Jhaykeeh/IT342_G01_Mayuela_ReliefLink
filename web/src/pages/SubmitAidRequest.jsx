@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../components/Alert';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import Input from '../components/Input';
 import api from '../api/api';
+import { geocodeAddress } from '../utils/googleMaps';
+
+const LocationPicker = lazy(() => import('../components/LocationPicker'));
 
 const URGENCY_OPTIONS = [
   { value: 'LOW', label: 'Low' },
@@ -78,6 +81,10 @@ export default function SubmitAidRequest() {
         fieldErrors.longitude = 'Longitude must be between -180 and 180';
       }
     }
+    if ((form.latitude === '') !== (form.longitude === '')) {
+      fieldErrors.latitude = fieldErrors.latitude || 'Enter both latitude and longitude, or leave both blank';
+      fieldErrors.longitude = fieldErrors.longitude || 'Enter both latitude and longitude, or leave both blank';
+    }
     if (!form.urgencyLevel) fieldErrors.urgencyLevel = 'Urgency level is required';
 
     resources.forEach((item, index) => {
@@ -104,23 +111,33 @@ export default function SubmitAidRequest() {
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length) return;
 
-    const payload = {
-      title: form.title.trim(),
-      description: form.description.trim(),
-      location: form.location.trim(),
-      latitude: form.latitude === '' ? null : Number(form.latitude),
-      longitude: form.longitude === '' ? null : Number(form.longitude),
-      urgencyLevel: form.urgencyLevel,
-      attachmentUrl: form.attachmentUrl.trim() || null,
-      resources: resources.map((item) => ({
-        resourceName: item.resourceName.trim(),
-        quantityNeeded: Number(item.quantityNeeded),
-        unit: item.unit.trim(),
-      })),
-    };
-
     setSubmitting(true);
     try {
+      let latitude = form.latitude === '' ? null : Number(form.latitude);
+      let longitude = form.longitude === '' ? null : Number(form.longitude);
+      if (latitude == null || longitude == null) {
+        const geocoded = await geocodeAddress(form.location.trim());
+        if (geocoded) {
+          latitude = geocoded.latitude;
+          longitude = geocoded.longitude;
+        }
+      }
+
+      const payload = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        location: form.location.trim(),
+        latitude,
+        longitude,
+        urgencyLevel: form.urgencyLevel,
+        attachmentUrl: form.attachmentUrl.trim() || null,
+        resources: resources.map((item) => ({
+          resourceName: item.resourceName.trim(),
+          quantityNeeded: Number(item.quantityNeeded),
+          unit: item.unit.trim(),
+        })),
+      };
+
       const { data } = await api.post('/api/requests', payload);
       setSubmitted(data);
       setForm(initialForm);
@@ -178,37 +195,22 @@ export default function SubmitAidRequest() {
             {errors.description && <small className="field__error">{errors.description}</small>}
           </div>
 
-          <Input
-            label="Affected location"
-            name="location"
-            placeholder="Barangay, city, or landmark"
-            value={form.location}
-            onChange={handleChange}
-            error={errors.location}
-          />
-
-          <div className="grid grid--two">
-            <Input
-              label="Latitude (optional)"
-              name="latitude"
-              type="number"
-              step="any"
-              placeholder="e.g. 10.3157"
-              value={form.latitude}
-              onChange={handleChange}
-              error={errors.latitude}
+          <Suspense fallback={<div className="map-shell map-shell--picker map-shell--loading">Loading location picker...</div>}>
+            <LocationPicker
+              location={form.location}
+              latitude={form.latitude}
+              longitude={form.longitude}
+              errors={errors}
+              onChange={(patch) => {
+                setForm((current) => ({ ...current, ...patch }));
+                setErrors((current) => {
+                  const next = { ...current };
+                  Object.keys(patch).forEach((key) => { next[key] = undefined; });
+                  return next;
+                });
+              }}
             />
-            <Input
-              label="Longitude (optional)"
-              name="longitude"
-              type="number"
-              step="any"
-              placeholder="e.g. 123.8854"
-              value={form.longitude}
-              onChange={handleChange}
-              error={errors.longitude}
-            />
-          </div>
+          </Suspense>
 
           <div className="field">
             <label className="field__label" htmlFor="urgencyLevel">Urgency level</label>

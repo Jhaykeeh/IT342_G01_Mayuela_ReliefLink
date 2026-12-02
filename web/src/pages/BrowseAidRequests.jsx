@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import Alert from '../components/Alert';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
@@ -7,6 +7,8 @@ import Card from '../components/Card';
 import Input from '../components/Input';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
+
+const AidRequestMap = lazy(() => import('../components/AidRequestMap'));
 
 const URGENCY_OPTIONS = [
   { value: 'LOW', label: 'Low' },
@@ -35,11 +37,20 @@ const statusMeta = (status) => STATUS_META[status] || { label: status, tone: 'ne
 
 export default function BrowseAidRequests() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [form, setForm] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const view = searchParams.get('view') === 'map' ? 'map' : 'list';
+
+  const setView = (nextView) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextView === 'map') params.set('view', 'map');
+    else params.delete('view');
+    setSearchParams(params, { replace: true });
+  };
 
   useEffect(() => {
     let active = true;
@@ -80,6 +91,22 @@ export default function BrowseAidRequests() {
         <div>
           <h1>Browse aid requests</h1>
           <p className="muted">Search verified requests and see where help is needed most.</p>
+        </div>
+        <div className="view-toggle" role="group" aria-label="Request view">
+          <button
+            type="button"
+            className={`filter-tab ${view === 'list' ? 'filter-tab--active' : ''}`.trim()}
+            onClick={() => setView('list')}
+          >
+            List
+          </button>
+          <button
+            type="button"
+            className={`filter-tab ${view === 'map' ? 'filter-tab--active' : ''}`.trim()}
+            onClick={() => setView('map')}
+          >
+            Map
+          </button>
         </div>
       </div>
 
@@ -141,6 +168,10 @@ export default function BrowseAidRequests() {
           <p>No verified requests match your filters right now. Try a different location or reset the filters.</p>
           <Button type="button" variant="secondary" onClick={resetFilters}>Reset filters</Button>
         </Card>
+      ) : view === 'map' ? (
+        <Suspense fallback={<div className="map-shell map-shell--loading">Loading map...</div>}>
+          <AidRequestMap requests={requests} />
+        </Suspense>
       ) : (
         <div className="browse-grid">
           {requests.map((request) => {
