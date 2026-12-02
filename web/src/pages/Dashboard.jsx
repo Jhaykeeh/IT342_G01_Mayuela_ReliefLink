@@ -75,6 +75,12 @@ function DashboardView({ path, description }) {
         <ProfileCard user={data.user} />
         <Card title="Quick links">
           <div className="detail-list">
+            {data.user.role === 'REQUESTER' && (
+              <>
+                <Link to="/requests/new">Submit a new aid request</Link>
+                <Link to="/requests/my">Track your submitted requests</Link>
+              </>
+            )}
             <Link to={`/${data.user.role.toLowerCase()}/profile`}>Manage your profile and password</Link>
             <Link to={`/${data.user.role.toLowerCase()}/dashboard`}>Refresh dashboard overview</Link>
           </div>

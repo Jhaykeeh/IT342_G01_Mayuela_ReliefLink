@@ -7,6 +7,8 @@ import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import ComingSoon from './pages/ComingSoon';
 import Profile from './pages/Profile';
+import SubmitAidRequest from './pages/SubmitAidRequest';
+import MyRequests from './pages/MyRequests';
 import { RequesterDashboard, DonorDashboard, AdminDashboard } from './pages/Dashboard';
 
 const guarded = (role) => (
@@ -25,8 +27,15 @@ export default function App() {
 
       <Route path="/requester" element={guarded('REQUESTER')}>
         <Route path="dashboard" element={<RequesterDashboard />} />
+        <Route path="requests" element={<Navigate to="/requests/my" replace />} />
+        <Route path="submit" element={<Navigate to="/requests/new" replace />} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<ComingSoon />} />
+      </Route>
+
+      <Route path="/requests" element={guarded('REQUESTER')}>
+        <Route path="new" element={<SubmitAidRequest />} />
+        <Route path="my" element={<MyRequests />} />
       </Route>
 
       <Route path="/donor" element={guarded('DONOR')}>
