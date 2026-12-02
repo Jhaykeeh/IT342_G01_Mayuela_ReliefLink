@@ -9,8 +9,8 @@ import Button from './Button';
 const NAV = {
   REQUESTER: [
     ['Dashboard', '/requester/dashboard'],
-    ['My Requests', '/requester/requests'],
-    ['Submit Request', '/requester/submit'],
+    ['My Requests', '/requests/my'],
+    ['Submit Request', '/requests/new'],
     ['Profile', '/requester/profile'],
   ],
   DONOR: [
