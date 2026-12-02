@@ -5,6 +5,8 @@ import edu.cit.mayuela.relieflink_backend.model.AidRequest;
 import edu.cit.mayuela.relieflink_backend.model.RequestResource;
 import edu.cit.mayuela.relieflink_backend.model.RequestStatus;
 import edu.cit.mayuela.relieflink_backend.model.RequestStatusHistory;
+import edu.cit.mayuela.relieflink_backend.model.Role;
+import edu.cit.mayuela.relieflink_backend.model.UrgencyLevel;
 import edu.cit.mayuela.relieflink_backend.model.User;
 import edu.cit.mayuela.relieflink_backend.repository.AidRequestRepository;
 import edu.cit.mayuela.relieflink_backend.repository.RequestStatusHistoryRepository;
@@ -25,7 +27,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AidRequestService {
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final List<RequestStatus> DONOR_VISIBLE_STATUSES =
+    private static final List<RequestStatus> VERIFIED_ACTIVE_STATUSES =
             List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS);
 
     private final AidRequestRepository aidRequestRepository;
@@ -126,14 +128,34 @@ public class AidRequestService {
 
     @Transactional(readOnly = true)
     public List<DonorAidRequestResponse> getDonorRequests(RequestStatus status) {
-        if (status != null && !DONOR_VISIBLE_STATUSES.contains(status)) {
+        if (status != null && !VERIFIED_ACTIVE_STATUSES.contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Donors can only browse APPROVED or IN_PROGRESS requests");
         }
         List<AidRequest> requests = status == null
-                ? aidRequestRepository.findByStatusInOrderByCreatedAtDesc(DONOR_VISIBLE_STATUSES)
+                ? aidRequestRepository.findByStatusInOrderByCreatedAtDesc(VERIFIED_ACTIVE_STATUSES)
                 : aidRequestRepository.findByStatusOrderByCreatedAtDesc(status);
         return requests.stream().map(this::toDonorResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<VerifiedAidRequestResponse> searchVerifiedRequests(String location, UrgencyLevel urgency,
+                                                                   String resourceType) {
+        return aidRequestRepository.searchVerified(VERIFIED_ACTIVE_STATUSES,
+                        normalize(location), urgency, normalize(resourceType))
+                .stream()
+                .map(this::toVerifiedResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AidRequestDetailResponse getRequestDetail(String viewerEmail, Long id) {
+        AidRequest request = getRequest(id);
+        User viewer = getUser(viewerEmail);
+        if (viewer.getRole() != Role.ADMIN && isHiddenFromBrowsing(request.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This request is not available for browsing");
+        }
+        return toDetailResponse(request);
     }
 
     private User getUser(String email) {
@@ -244,6 +266,56 @@ public class AidRequestService {
                 request.getCreatedAt(),
                 request.getRequester().getFullName(),
                 toResourceResponses(request));
+    }
+
+    private VerifiedAidRequestResponse toVerifiedResponse(AidRequest request) {
+        return new VerifiedAidRequestResponse(
+                request.getId(),
+                request.getReferenceNumber(),
+                request.getTitle(),
+                request.getDescription(),
+                request.getLocation(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getUrgencyLevel(),
+                request.getStatus(),
+                request.getAttachmentUrl(),
+                request.getCreatedAt(),
+                request.getRequester().getFullName(),
+                toResourceResponses(request));
+    }
+
+    private AidRequestDetailResponse toDetailResponse(AidRequest request) {
+        return new AidRequestDetailResponse(
+                request.getId(),
+                request.getReferenceNumber(),
+                request.getTitle(),
+                request.getDescription(),
+                request.getLocation(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getUrgencyLevel(),
+                request.getStatus(),
+                request.getAttachmentUrl(),
+                request.getCreatedAt(),
+                request.getRequester().getFullName(),
+                toResourceResponses(request),
+                toDonationProgress(request));
+    }
+
+    private DonationProgressResponse toDonationProgress(AidRequest request) {
+        int totalItems = request.getResources().size();
+        int totalQuantity = request.getResources().stream()
+                .mapToInt(RequestResource::getQuantityNeeded)
+                .sum();
+        int fulfilled = 0;
+        double percentage = totalQuantity == 0 ? 0.0 : (fulfilled * 100.0) / totalQuantity;
+        return new DonationProgressResponse(totalItems, totalQuantity, fulfilled, percentage,
+                "No donations have been recorded for this request yet.");
+    }
+
+    private boolean isHiddenFromBrowsing(RequestStatus status) {
+        return status == RequestStatus.PENDING_VERIFICATION || status == RequestStatus.REJECTED;
     }
 
     private RequestUserResponse toUserResponse(User user) {
