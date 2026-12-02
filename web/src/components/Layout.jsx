@@ -10,6 +10,7 @@ const NAV = {
   REQUESTER: [
     ['Dashboard', '/requester/dashboard'],
     ['Browse Requests', '/requests'],
+    ['Aid Request Map', '/map'],
     ['My Requests', '/requests/my'],
     ['Submit Request', '/requests/new'],
     ['Profile', '/requester/profile'],
@@ -17,13 +18,14 @@ const NAV = {
   DONOR: [
     ['Dashboard', '/donor/dashboard'],
     ['Browse Requests', '/requests'],
-    ['Map', '/donor/map'],
+    ['Aid Request Map', '/map'],
     ['My Donations', '/donor/donations'],
     ['Profile', '/donor/profile'],
   ],
   ADMIN: [
     ['Dashboard', '/admin/dashboard'],
     ['Browse Requests', '/requests'],
+    ['Aid Request Map', '/map'],
     ['Verify Requests', '/admin/requests'],
     ['Donation Records', '/admin/donations'],
     ['Users', '/admin/users'],

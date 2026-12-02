@@ -12,6 +12,7 @@ import MyRequests from './pages/MyRequests';
 import AdminRequests from './pages/AdminRequests';
 import BrowseAidRequests from './pages/BrowseAidRequests';
 import RequestDetails from './pages/RequestDetails';
+import AidRequestMapPage from './pages/AidRequestMapPage';
 import { RequesterDashboard, DonorDashboard, AdminDashboard } from './pages/Dashboard';
 
 const guardedRoles = (roles) => (
@@ -43,6 +44,10 @@ export default function App() {
         <Route path="new" element={<ProtectedRoute allowedRoles={['REQUESTER']}><SubmitAidRequest /></ProtectedRoute>} />
         <Route path="my" element={<ProtectedRoute allowedRoles={['REQUESTER']}><MyRequests /></ProtectedRoute>} />
         <Route path=":id" element={<RequestDetails />} />
+      </Route>
+
+      <Route path="/map" element={guardedRoles(['REQUESTER', 'DONOR', 'ADMIN'])}>
+        <Route index element={<AidRequestMapPage />} />
       </Route>
 
       <Route path="/donor" element={guarded('DONOR')}>

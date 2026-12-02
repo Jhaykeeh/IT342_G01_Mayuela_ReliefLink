@@ -3,7 +3,7 @@
 ReliefLink is a role-based disaster-relief coordination app. Increment 2 adds real user profile management, forgot/reset password, and change-password flows, plus a full visual refresh of the existing app.
 
 - Backend: `backend/relieflink-backend` — Spring Boot 4.1.2, Java 17, Spring Security (stateless JWT), Spring Data JPA, Validation, Lombok, jjwt 0.12.6, BCrypt, Spring Mail, PostgreSQL.
-- Frontend: `web` — Vite 6 + React 19 + react-router-dom 7 + axios. No new frontend packages were added; icons are inline SVG.
+- Frontend: `web` — Vite 6 + React 19 + react-router-dom 7 + axios + `@react-google-maps/api`; icons are inline SVG.
 
 ## Getting started
 
@@ -27,6 +27,19 @@ Build/verify commands:
 .\backend\relieflink-backend\mvnw.cmd -DskipTests compile   # set JAVA_HOME to a JDK 17 install first
 cd web; npm run lint; npm run build
 ```
+
+## Google Maps setup (Feature 3)
+
+Add the key to `web/.env` (this file is gitignored) so Vite can expose it to the frontend:
+
+```env
+VITE_API_URL=http://localhost:8080
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+```
+
+Enable the **Maps JavaScript API**, **Places API**, and **Geocoding API** in Google Cloud for that key. Restrict the key to your frontend origins such as `http://localhost:5173`. The key is intentionally not committed; `.env.example` contains only a placeholder.
+
+The interactive map is available at `/map` for requesters, donors, and admins, and `/requests` has a List/Map toggle. The submission form at `/requests/new` uses Places autocomplete, a click/drag map picker, reverse geocoding, and browser geolocation. If the key is missing, the map APIs fail, or the browser is offline, the UI falls back to manual location/coordinate entry and the list view.
 
 ## Configuration and email
 
