@@ -1,7 +1,10 @@
 package edu.cit.mayuela.relieflink_backend.controller;
 
 import edu.cit.mayuela.relieflink_backend.dto.AidRequestCreateRequest;
+import edu.cit.mayuela.relieflink_backend.dto.AidRequestDetailResponse;
 import edu.cit.mayuela.relieflink_backend.dto.AidRequestResponse;
+import edu.cit.mayuela.relieflink_backend.dto.VerifiedAidRequestResponse;
+import edu.cit.mayuela.relieflink_backend.model.UrgencyLevel;
 import edu.cit.mayuela.relieflink_backend.service.AidRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -30,5 +33,20 @@ public class AidRequestController {
     @PreAuthorize("hasRole('REQUESTER')")
     public List<AidRequestResponse> myRequests(Authentication auth) {
         return aidRequestService.getMyRequests(auth.getName());
+    }
+
+    @GetMapping("/verified")
+    @PreAuthorize("hasAnyRole('DONOR', 'REQUESTER', 'ADMIN')")
+    public List<VerifiedAidRequestResponse> verifiedRequests(
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) UrgencyLevel urgency,
+            @RequestParam(required = false) String resourceType) {
+        return aidRequestService.searchVerifiedRequests(location, urgency, resourceType);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('DONOR', 'REQUESTER', 'ADMIN')")
+    public AidRequestDetailResponse requestDetail(Authentication auth, @PathVariable Long id) {
+        return aidRequestService.getRequestDetail(auth.getName(), id);
     }
 }

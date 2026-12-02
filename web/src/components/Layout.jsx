@@ -9,19 +9,21 @@ import Button from './Button';
 const NAV = {
   REQUESTER: [
     ['Dashboard', '/requester/dashboard'],
+    ['Browse Requests', '/requests'],
     ['My Requests', '/requests/my'],
     ['Submit Request', '/requests/new'],
     ['Profile', '/requester/profile'],
   ],
   DONOR: [
     ['Dashboard', '/donor/dashboard'],
-    ['Browse Requests', '/donor/browse'],
+    ['Browse Requests', '/requests'],
     ['Map', '/donor/map'],
     ['My Donations', '/donor/donations'],
     ['Profile', '/donor/profile'],
   ],
   ADMIN: [
     ['Dashboard', '/admin/dashboard'],
+    ['Browse Requests', '/requests'],
     ['Verify Requests', '/admin/requests'],
     ['Donation Records', '/admin/donations'],
     ['Users', '/admin/users'],
@@ -58,7 +60,7 @@ export default function Layout() {
           </button>
           <nav id="main-nav" className={`navbar__links ${menuOpen ? 'navbar__links--open' : ''}`.trim()}>
             {NAV[user.role].map(([label, to]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`.trim()}>
+              <NavLink key={to} to={to} end={to === '/requests'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`.trim()}>
                 {label}
               </NavLink>
             ))}

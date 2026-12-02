@@ -10,13 +10,17 @@ import Profile from './pages/Profile';
 import SubmitAidRequest from './pages/SubmitAidRequest';
 import MyRequests from './pages/MyRequests';
 import AdminRequests from './pages/AdminRequests';
+import BrowseAidRequests from './pages/BrowseAidRequests';
+import RequestDetails from './pages/RequestDetails';
 import { RequesterDashboard, DonorDashboard, AdminDashboard } from './pages/Dashboard';
 
-const guarded = (role) => (
-  <ProtectedRoute allowedRoles={[role]}>
+const guardedRoles = (roles) => (
+  <ProtectedRoute allowedRoles={roles}>
     <Layout />
   </ProtectedRoute>
 );
+
+const guarded = (role) => guardedRoles([role]);
 
 export default function App() {
   return (
@@ -34,9 +38,11 @@ export default function App() {
         <Route path="*" element={<ComingSoon />} />
       </Route>
 
-      <Route path="/requests" element={guarded('REQUESTER')}>
-        <Route path="new" element={<SubmitAidRequest />} />
-        <Route path="my" element={<MyRequests />} />
+      <Route path="/requests" element={guardedRoles(['REQUESTER', 'DONOR', 'ADMIN'])}>
+        <Route index element={<BrowseAidRequests />} />
+        <Route path="new" element={<ProtectedRoute allowedRoles={['REQUESTER']}><SubmitAidRequest /></ProtectedRoute>} />
+        <Route path="my" element={<ProtectedRoute allowedRoles={['REQUESTER']}><MyRequests /></ProtectedRoute>} />
+        <Route path=":id" element={<RequestDetails />} />
       </Route>
 
       <Route path="/donor" element={guarded('DONOR')}>
