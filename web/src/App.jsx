@@ -13,7 +13,9 @@ import AdminRequests from './pages/AdminRequests';
 import BrowseAidRequests from './pages/BrowseAidRequests';
 import RequestDetails from './pages/RequestDetails';
 import AidRequestMapPage from './pages/AidRequestMapPage';
-import { RequesterDashboard, DonorDashboard, AdminDashboard } from './pages/Dashboard';
+import DonorDonations from './pages/DonorDonations';
+import AdminMonitoring from './pages/AdminMonitoring';
+import { RequesterDashboard, DonorDashboard } from './pages/Dashboard';
 
 const guardedRoles = (roles) => (
   <ProtectedRoute allowedRoles={roles}>
@@ -52,14 +54,16 @@ export default function App() {
 
       <Route path="/donor" element={guarded('DONOR')}>
         <Route path="dashboard" element={<DonorDashboard />} />
+        <Route path="donations" element={<DonorDonations />} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>
 
       <Route path="/admin" element={guarded('ADMIN')}>
-        <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="dashboard" element={<AdminMonitoring />} />
         <Route path="requests" element={<AdminRequests />} />
         <Route path="verify" element={<Navigate to="/admin/requests" replace />} />
+        <Route path="donations" element={<AdminMonitoring />} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>

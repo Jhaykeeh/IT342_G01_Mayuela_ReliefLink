@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/requests", "/api/admin/requests/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/donations/in-kind").hasRole("DONOR")
+                        .requestMatchers(HttpMethod.GET, "/api/donations/my").hasRole("DONOR")
                         .requestMatchers("/api/donor/**").hasRole("DONOR")
                         .requestMatchers("/api/requester/**").hasRole("REQUESTER")
                         .anyRequest().authenticated())

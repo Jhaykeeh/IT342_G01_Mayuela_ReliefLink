@@ -22,11 +22,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Year;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +39,8 @@ public class AidRequestService {
             List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS);
     private static final List<DonationStatus> COUNTED_DONATION_STATUSES =
             List.of(DonationStatus.RECORDED, DonationStatus.CONFIRMED);
+    private static final List<DonationStatus> CONFIRMED_DONATION_STATUSES =
+            List.of(DonationStatus.CONFIRMED, DonationStatus.PAID);
 
     private final AidRequestRepository aidRequestRepository;
     private final RequestStatusHistoryRepository requestStatusHistoryRepository;
@@ -72,11 +77,17 @@ public class AidRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<AidRequestResponse> getMyRequests(String email) {
+    public List<RequesterAidRequestResponse> getMyRequests(String email) {
         User requester = getUser(email);
-        return aidRequestRepository.findByRequesterIdOrderByCreatedAtDesc(requester.getId())
-                .stream()
-                .map(this::toResponse)
+        List<AidRequest> requests = aidRequestRepository.findByRequesterIdOrderByCreatedAtDesc(requester.getId());
+        List<Long> requestIds = requests.stream().map(AidRequest::getId).toList();
+        Map<Long, List<Donation>> donationsByRequest = requestIds.isEmpty()
+                ? Map.of()
+                : donationRepository.findByAidRequestIdInOrderByCreatedAtDesc(requestIds).stream()
+                        .collect(Collectors.groupingBy(donation -> donation.getAidRequest().getId()));
+        return requests.stream()
+                .map(request -> toRequesterResponse(request,
+                        donationsByRequest.getOrDefault(request.getId(), List.of())))
                 .toList();
     }
 
@@ -332,6 +343,97 @@ public class AidRequestService {
                 : String.format("%d in-kind donation%s recorded; %d confirmed by an administrator.",
                         donations.size(), donations.size() == 1 ? "" : "s", confirmed);
         return new DonationProgressResponse(totalItems, totalQuantity, fulfilled, percentage, summary);
+    }
+
+    private RequesterAidRequestResponse toRequesterResponse(AidRequest request, List<Donation> donations) {
+        int totalNeeded = request.getResources().stream()
+                .mapToInt(RequestResource::getQuantityNeeded)
+                .sum();
+        int recordedQuantity = donations.stream()
+                .filter(donation -> donation.getDonationType() == DonationType.IN_KIND
+                        && donation.getStatus() == DonationStatus.RECORDED)
+                .flatMap(donation -> donation.getItems().stream())
+                .mapToInt(InKindDonationItem::getQuantity)
+                .sum();
+        int confirmedQuantity = donations.stream()
+                .filter(donation -> donation.getDonationType() == DonationType.IN_KIND
+                        && CONFIRMED_DONATION_STATUSES.contains(donation.getStatus()))
+                .flatMap(donation -> donation.getItems().stream())
+                .mapToInt(InKindDonationItem::getQuantity)
+                .sum();
+        BigDecimal recordedMonetary = sumMonetary(donations, List.of(DonationStatus.RECORDED));
+        BigDecimal confirmedMonetary = sumMonetary(donations, CONFIRMED_DONATION_STATUSES);
+        long recordedDonations = donations.stream()
+                .filter(donation -> donation.getStatus() == DonationStatus.RECORDED)
+                .count();
+        long confirmedDonations = donations.stream()
+                .filter(donation -> CONFIRMED_DONATION_STATUSES.contains(donation.getStatus()))
+                .count();
+        double confirmedPercentage = totalNeeded == 0
+                ? 0.0
+                : Math.min(100.0, (confirmedQuantity * 100.0) / totalNeeded);
+
+        String summary = donations.isEmpty()
+                ? "No donations have been recorded for this request yet."
+                : String.format("%d of %d needed items confirmed; %d recorded and awaiting confirmation.",
+                        confirmedQuantity, totalNeeded, recordedQuantity);
+        if (confirmedMonetary.compareTo(BigDecimal.ZERO) > 0) {
+            summary += String.format(" Confirmed monetary support: PHP %s.", confirmedMonetary.toPlainString());
+        }
+
+        List<RequestDonationBreakdownResponse> breakdown = donations.stream()
+                .map(this::toRequestDonationBreakdown)
+                .toList();
+
+        return new RequesterAidRequestResponse(
+                request.getId(),
+                request.getReferenceNumber(),
+                request.getTitle(),
+                request.getDescription(),
+                request.getLocation(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getUrgencyLevel(),
+                request.getStatus(),
+                request.getAttachmentUrl(),
+                request.getRejectionRemarks(),
+                request.getCreatedAt(),
+                toResourceResponses(request),
+                new RequestDonationSummaryResponse(
+                        totalNeeded,
+                        recordedQuantity,
+                        confirmedQuantity,
+                        recordedDonations,
+                        confirmedDonations,
+                        recordedMonetary,
+                        confirmedMonetary,
+                        confirmedPercentage,
+                        summary),
+                breakdown);
+    }
+
+    private BigDecimal sumMonetary(List<Donation> donations, List<DonationStatus> statuses) {
+        return donations.stream()
+                .filter(donation -> donation.getDonationType() == DonationType.MONETARY
+                        && statuses.contains(donation.getStatus()))
+                .map(Donation::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private RequestDonationBreakdownResponse toRequestDonationBreakdown(Donation donation) {
+        return new RequestDonationBreakdownResponse(
+                donation.getId(),
+                donation.getDonor().getFullName(),
+                donation.getDonationType(),
+                donation.getAmount(),
+                donation.getStatus(),
+                donation.getDeliveryNotes(),
+                donation.getCreatedAt(),
+                donation.getUpdatedAt() == null ? donation.getCreatedAt() : donation.getUpdatedAt(),
+                donation.getItems().stream()
+                        .map(item -> new InKindDonationItemResponse(
+                                item.getId(), item.getItemName(), item.getQuantity(), item.getUnit()))
+                        .toList());
     }
 
     private boolean isHiddenFromBrowsing(RequestStatus status) {
