@@ -2,6 +2,10 @@ package edu.cit.mayuela.relieflink_backend.service;
 
 import edu.cit.mayuela.relieflink_backend.dto.*;
 import edu.cit.mayuela.relieflink_backend.model.AidRequest;
+import edu.cit.mayuela.relieflink_backend.model.Donation;
+import edu.cit.mayuela.relieflink_backend.model.DonationStatus;
+import edu.cit.mayuela.relieflink_backend.model.DonationType;
+import edu.cit.mayuela.relieflink_backend.model.InKindDonationItem;
 import edu.cit.mayuela.relieflink_backend.model.RequestResource;
 import edu.cit.mayuela.relieflink_backend.model.RequestStatus;
 import edu.cit.mayuela.relieflink_backend.model.RequestStatusHistory;
@@ -9,6 +13,7 @@ import edu.cit.mayuela.relieflink_backend.model.Role;
 import edu.cit.mayuela.relieflink_backend.model.UrgencyLevel;
 import edu.cit.mayuela.relieflink_backend.model.User;
 import edu.cit.mayuela.relieflink_backend.repository.AidRequestRepository;
+import edu.cit.mayuela.relieflink_backend.repository.DonationRepository;
 import edu.cit.mayuela.relieflink_backend.repository.RequestStatusHistoryRepository;
 import edu.cit.mayuela.relieflink_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +34,12 @@ public class AidRequestService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final List<RequestStatus> VERIFIED_ACTIVE_STATUSES =
             List.of(RequestStatus.APPROVED, RequestStatus.IN_PROGRESS);
+    private static final List<DonationStatus> COUNTED_DONATION_STATUSES =
+            List.of(DonationStatus.RECORDED, DonationStatus.CONFIRMED);
 
     private final AidRequestRepository aidRequestRepository;
     private final RequestStatusHistoryRepository requestStatusHistoryRepository;
+    private final DonationRepository donationRepository;
     private final UserRepository userRepository;
 
     @Transactional
@@ -307,10 +315,23 @@ public class AidRequestService {
         int totalQuantity = request.getResources().stream()
                 .mapToInt(RequestResource::getQuantityNeeded)
                 .sum();
-        int fulfilled = 0;
-        double percentage = totalQuantity == 0 ? 0.0 : (fulfilled * 100.0) / totalQuantity;
-        return new DonationProgressResponse(totalItems, totalQuantity, fulfilled, percentage,
-                "No donations have been recorded for this request yet.");
+        List<Donation> donations = donationRepository
+                .findByAidRequestIdAndDonationTypeAndStatusIn(
+                        request.getId(), DonationType.IN_KIND, COUNTED_DONATION_STATUSES);
+        int fulfilled = donations.stream()
+                .flatMap(donation -> donation.getItems().stream())
+                .mapToInt(InKindDonationItem::getQuantity)
+                .sum();
+        fulfilled = Math.min(fulfilled, totalQuantity);
+        double percentage = totalQuantity == 0 ? 0.0 : Math.min(100.0, (fulfilled * 100.0) / totalQuantity);
+        long confirmed = donations.stream()
+                .filter(donation -> donation.getStatus() == DonationStatus.CONFIRMED)
+                .count();
+        String summary = donations.isEmpty()
+                ? "No in-kind donations have been recorded for this request yet."
+                : String.format("%d in-kind donation%s recorded; %d confirmed by an administrator.",
+                        donations.size(), donations.size() == 1 ? "" : "s", confirmed);
+        return new DonationProgressResponse(totalItems, totalQuantity, fulfilled, percentage, summary);
     }
 
     private boolean isHiddenFromBrowsing(RequestStatus status) {

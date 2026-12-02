@@ -43,6 +43,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/api/admin/requests", "/api/admin/requests/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/donations/in-kind").hasRole("DONOR")
                         .requestMatchers("/api/donor/**").hasRole("DONOR")
                         .requestMatchers("/api/requester/**").hasRole("REQUESTER")
                         .anyRequest().authenticated())

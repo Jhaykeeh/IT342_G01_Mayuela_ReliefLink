@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import Alert from '../components/Alert';
 import Badge from '../components/Badge';
 import Card from '../components/Card';
+import InKindDonationModal from '../components/InKindDonationModal';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -19,6 +20,12 @@ const URGENCY_TONE = {
   MEDIUM: 'medium',
   HIGH: 'high',
   CRITICAL: 'critical',
+};
+
+const DONATION_STATUS_META = {
+  RECORDED: { label: 'Recorded', tone: 'recorded' },
+  CONFIRMED: { label: 'Confirmed', tone: 'confirmed' },
+  CANCELLED: { label: 'Cancelled', tone: 'cancelled' },
 };
 
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
@@ -41,6 +48,9 @@ export default function RequestDetails() {
   const [request, setRequest] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showInKindModal, setShowInKindModal] = useState(false);
+  const [recordedPledge, setRecordedPledge] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -54,7 +64,7 @@ export default function RequestDetails() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, refreshKey]);
 
   if (loading) {
     return <Card title="Request details"><p className="muted">Loading request details...</p></Card>;
@@ -79,6 +89,10 @@ export default function RequestDetails() {
     summary: 'No donations have been recorded for this request yet.',
   };
   const percentage = Math.min(100, Math.max(0, progress.progressPercentage || 0));
+  const canReceiveDonations = ['APPROVED', 'IN_PROGRESS'].includes(request.status);
+  const pledgeStatus = recordedPledge
+    ? DONATION_STATUS_META[recordedPledge.status] || { label: recordedPledge.status, tone: 'neutral' }
+    : null;
 
   return (
     <div>
@@ -138,22 +152,57 @@ export default function RequestDetails() {
           <div id="donate">
             <Card title="Support this request" subtitle="Choose the kind of donation you would like to make.">
               {user?.role === 'DONOR' ? (
-                <div className="donation-options">
-                  <Link
-                    className="donation-option"
-                    to={`/donor/donations?requestId=${request.id}&type=financial`}
-                  >
-                    <strong>Financial donation</strong>
-                    <span>Contribute funds toward the requested relief supplies.</span>
-                  </Link>
-                  <Link
-                    className="donation-option"
-                    to={`/donor/donations?requestId=${request.id}&type=in-kind`}
-                  >
-                    <strong>In-kind donation</strong>
-                    <span>Donate physical goods from the requested resource list.</span>
-                  </Link>
-                </div>
+                <>
+                  {recordedPledge && (
+                    <Alert
+                      variant={recordedPledge.status === 'CANCELLED' ? 'warning' : 'success'}
+                      title={`In-kind pledge: ${pledgeStatus.label}`}
+                    >
+                      <p>
+                        {recordedPledge.status === 'RECORDED'
+                          ? 'Your pledge is recorded and awaiting administrator confirmation.'
+                          : recordedPledge.status === 'CONFIRMED'
+                            ? 'An administrator confirmed this in-kind pledge.'
+                            : 'This in-kind pledge was cancelled by an administrator.'}
+                      </p>
+                      <ul className="pledge-items">
+                        {(recordedPledge.items || []).map((item) => (
+                          <li key={item.id}>
+                            <span>{item.itemName}</span>
+                            <strong>{item.quantity} {item.unit}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                      {recordedPledge.deliveryNotes && (
+                        <p className="small">Delivery notes: {recordedPledge.deliveryNotes}</p>
+                      )}
+                    </Alert>
+                  )}
+
+                  {canReceiveDonations ? (
+                    <div className="donation-options">
+                      <Link
+                        className="donation-option"
+                        to={`/donor/donations?requestId=${request.id}&type=financial`}
+                      >
+                        <strong>Financial donation</strong>
+                        <span>Contribute funds toward the requested relief supplies.</span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="donation-option donation-option--button"
+                        onClick={() => setShowInKindModal(true)}
+                      >
+                        <strong>Offer in-kind donation</strong>
+                        <span>Pledge physical goods from the requested resource list or add custom items.</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <Alert variant="info" title="Donations are closed">
+                      Only approved or in-progress requests can receive donations.
+                    </Alert>
+                  )}
+                </>
               ) : (
                 <Alert variant="info" title="Donor access required">
                   Sign in with a donor account to contribute to this request.
@@ -187,6 +236,16 @@ export default function RequestDetails() {
           </Card>
         </aside>
       </div>
+
+      <InKindDonationModal
+        open={showInKindModal}
+        request={request}
+        onClose={() => setShowInKindModal(false)}
+        onRecorded={(donation) => {
+          setRecordedPledge(donation);
+          setRefreshKey((key) => key + 1);
+        }}
+      />
     </div>
   );
 }
