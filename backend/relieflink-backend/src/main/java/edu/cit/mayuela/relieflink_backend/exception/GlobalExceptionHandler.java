@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
@@ -51,5 +52,12 @@ public class GlobalExceptionHandler {
         Map<String, String> errors = new LinkedHashMap<>();
         errors.put(ex.getHeaderName(), "Required header is missing");
         return build(400, "Missing required header", errors);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> typeMismatch(MethodArgumentTypeMismatchException ex) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        errors.put(ex.getName(), "Invalid value");
+        return build(400, "Invalid request parameter", errors);
     }
 }

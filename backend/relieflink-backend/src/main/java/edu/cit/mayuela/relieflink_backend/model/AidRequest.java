@@ -60,6 +60,11 @@ public class AidRequest {
     @OneToMany(mappedBy = "aidRequest", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RequestResource> resources = new ArrayList<>();
 
+    @Builder.Default
+    @OrderBy("updatedAt ASC")
+    @OneToMany(mappedBy = "aidRequest", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RequestStatusHistory> statusHistory = new ArrayList<>();
+
     @PrePersist
     void onCreate() { createdAt = LocalDateTime.now(); }
 }
