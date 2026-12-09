@@ -28,6 +28,23 @@ Build/verify commands:
 cd web; npm run lint; npm run build
 ```
 
+## Running Backend Tests
+
+Run the backend integration test suite (JUnit 5 + Spring Boot Test + MockMvc):
+
+```powershell
+cd backend/relieflink-backend
+.\mvnw.cmd test
+```
+
+macOS/Linux:
+
+```bash
+./mvnw test
+```
+
+Tests run automatically against an isolated H2 in-memory profile (`test`) configured in `src/test/resources/application-test.properties`, so they do not require PostgreSQL/Supabase credentials and do not affect Supabase data.
+
 ## Google Maps setup (Feature 3)
 
 Add the key to `web/.env` (this file is gitignored) so Vite can expose it to the frontend:
