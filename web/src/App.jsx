@@ -15,6 +15,7 @@ import RequestDetails from './pages/RequestDetails';
 import AidRequestMapPage from './pages/AidRequestMapPage';
 import DonorDonations from './pages/DonorDonations';
 import AdminMonitoring from './pages/AdminMonitoring';
+import NotFound from './pages/NotFound';
 import { RequesterDashboard, DonorDashboard } from './pages/Dashboard';
 
 const guardedRoles = (roles) => (
@@ -68,7 +69,7 @@ export default function App() {
         <Route path="*" element={<ComingSoon />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

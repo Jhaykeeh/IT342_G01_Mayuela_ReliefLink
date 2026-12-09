@@ -51,6 +51,11 @@ public class AidRequestService {
     public AidRequestResponse create(String email, AidRequestCreateRequest req) {
         User requester = getUser(email);
 
+        if ((req.latitude() == null) != (req.longitude() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Both latitude and longitude must be provided together, or both omitted");
+        }
+
         AidRequest request = AidRequest.builder()
                 .requester(requester)
                 .referenceNumber(generateReferenceNumber())
