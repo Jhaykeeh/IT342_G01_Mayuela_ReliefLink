@@ -103,6 +103,13 @@ export default function AdminMonitoring() {
   };
 
   const updateDonation = async (donation, status) => {
+    if (status === 'CANCELLED') {
+      const confirmed = window.confirm(
+        `Cancel donation #${donation.id}? This action cannot be undone from the UI.`
+      );
+      if (!confirmed) return;
+    }
+
     setBusyId(donation.id);
     setFeedback(null);
     try {

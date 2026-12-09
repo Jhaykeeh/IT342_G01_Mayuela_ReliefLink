@@ -108,7 +108,7 @@ public class PasswordResetService {
             mailSender.send(message);
             log.info("Password reset email sent to {}", email);
         } catch (MessagingException | MailException ex) {
-            log.warn("Email delivery failed - console fallback link for {}: {}", email, link);
+            log.warn("SMTP delivery failed for {}: {}", email, ex.getMessage());
         }
     }
 
