@@ -45,6 +45,8 @@ export default function AdminMonitoring() {
   const [summary, setSummary] = useState(null);
   const [queue, setQueue] = useState([]);
   const [donations, setDonations] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [donationsLoading, setDonationsLoading] = useState(true);
   const [summaryError, setSummaryError] = useState('');
@@ -61,12 +63,12 @@ export default function AdminMonitoring() {
     setSummaryError('');
     Promise.all([
       api.get('/api/admin/monitoring/summary'),
-      api.get('/api/admin/requests', { params: { status: 'PENDING_VERIFICATION' } }),
+      api.get('/api/admin/requests', { params: { status: 'PENDING_VERIFICATION', page: 0, size: 12, sort: 'createdAt,desc' } }),
     ])
       .then(([summaryResponse, queueResponse]) => {
         if (!active) return;
         setSummary(summaryResponse.data);
-        setQueue(queueResponse.data);
+        setQueue(queueResponse.data.content || []);
       })
       .catch((err) => {
         if (active) setSummaryError(err.response?.data?.message || 'Unable to load monitoring summary');
@@ -79,26 +81,32 @@ export default function AdminMonitoring() {
     let active = true;
     setDonationsLoading(true);
     setDonationsError('');
-    const params = {};
+    const params = { page, size: 12, sort: 'createdAt,desc' };
     if (activeStatus) params.status = activeStatus;
     if (donationType) params.donationType = donationType;
 
     api.get('/api/admin/donations', { params })
-      .then((res) => { if (active) setDonations(res.data); })
+      .then((res) => {
+        if (!active) return;
+        setDonations(res.data.content || []);
+        setTotalPages(res.data.totalPages || 0);
+      })
       .catch((err) => {
         if (active) setDonationsError(err.response?.data?.message || 'Unable to load donation records');
       })
       .finally(() => { if (active) setDonationsLoading(false); });
     return () => { active = false; };
-  }, [activeStatus, donationType, refreshKey]);
+  }, [activeStatus, donationType, refreshKey, page]);
 
   const chooseStatus = (value) => {
     setActiveStatus(value);
+    setPage(0);
     setFeedback(null);
   };
 
   const chooseType = (event) => {
     setDonationType(event.target.value);
+    setPage(0);
     setFeedback(null);
   };
 
@@ -327,6 +335,18 @@ export default function AdminMonitoring() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {!donationsLoading && !donationsError && donations.length > 0 && totalPages > 1 && (
+          <div className="form-actions section-title">
+            <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+              Previous
+            </Button>
+            <span className="muted small">Page {page + 1} of {totalPages}</span>
+            <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+              Next
+            </Button>
           </div>
         )}
       </Card>

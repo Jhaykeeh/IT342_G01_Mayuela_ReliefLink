@@ -9,6 +9,10 @@ import edu.cit.mayuela.relieflink_backend.model.UrgencyLevel;
 import edu.cit.mayuela.relieflink_backend.service.AidRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,13 +40,20 @@ public class AidRequestController {
         return aidRequestService.getMyRequests(auth.getName());
     }
 
+    @GetMapping("/my/{id}")
+    @PreAuthorize("hasRole('REQUESTER')")
+    public RequesterAidRequestResponse myRequest(Authentication auth, @PathVariable Long id) {
+        return aidRequestService.getMyRequest(auth.getName(), id);
+    }
+
     @GetMapping("/verified")
     @PreAuthorize("hasAnyRole('DONOR', 'REQUESTER', 'ADMIN')")
-    public List<VerifiedAidRequestResponse> verifiedRequests(
+    public Page<VerifiedAidRequestResponse> verifiedRequests(
             @RequestParam(required = false) String location,
             @RequestParam(required = false) UrgencyLevel urgency,
-            @RequestParam(required = false) String resourceType) {
-        return aidRequestService.searchVerifiedRequests(location, urgency, resourceType);
+            @RequestParam(required = false) String resourceType,
+            @PageableDefault(size = 12, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return aidRequestService.searchVerifiedRequests(location, urgency, resourceType, pageable);
     }
 
     @GetMapping("/{id}")

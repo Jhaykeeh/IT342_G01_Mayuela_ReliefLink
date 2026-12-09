@@ -12,8 +12,8 @@ export default function AidRequestMapPage() {
 
   useEffect(() => {
     let active = true;
-    api.get('/api/requests/verified')
-      .then((res) => { if (active) setRequests(res.data); })
+    api.get('/api/requests/verified', { params: { page: 0, size: 100, sort: 'createdAt,desc' } })
+      .then((res) => { if (active) setRequests(res.data.content || []); })
       .catch((err) => {
         if (active) setError(err.response?.data?.message || 'Unable to load verified aid requests');
       });

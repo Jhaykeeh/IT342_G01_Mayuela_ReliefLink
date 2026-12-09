@@ -103,10 +103,20 @@ public class DonationService {
     }
 
     @Transactional(readOnly = true)
-    public List<DonationResponse> getAdminDonations(DonationStatus status, DonationType donationType) {
-        return donationRepository.findAllForMonitoring(status, donationType).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<DonationResponse> getAdminDonations(DonationStatus status, DonationType donationType, Pageable pageable) {
+        return donationRepository.findAllForMonitoring(status, donationType, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public DonationResponse getMyDonation(String donorEmail, Long donationId) {
+        User donor = getUser(donorEmail);
+        Donation donation = donationRepository.findById(donationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Donation not found"));
+        if (!donation.getDonor().getId().equals(donor.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this donation record");
+        }
+        return toResponse(donation);
     }
 
     @Transactional(readOnly = true)

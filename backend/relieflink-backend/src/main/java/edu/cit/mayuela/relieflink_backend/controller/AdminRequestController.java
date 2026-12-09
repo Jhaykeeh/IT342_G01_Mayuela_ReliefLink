@@ -7,11 +7,13 @@ import edu.cit.mayuela.relieflink_backend.model.RequestStatus;
 import edu.cit.mayuela.relieflink_backend.service.AidRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/requests")
@@ -21,8 +23,10 @@ public class AdminRequestController {
     private final AidRequestService aidRequestService;
 
     @GetMapping
-    public List<AdminAidRequestResponse> list(@RequestParam(required = false) RequestStatus status) {
-        return aidRequestService.getAdminRequests(status);
+    public Page<AdminAidRequestResponse> list(
+            @RequestParam(required = false) RequestStatus status,
+            @PageableDefault(size = 12, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return aidRequestService.getAdminRequests(status, pageable);
     }
 
     @PatchMapping("/{id}/verify")
