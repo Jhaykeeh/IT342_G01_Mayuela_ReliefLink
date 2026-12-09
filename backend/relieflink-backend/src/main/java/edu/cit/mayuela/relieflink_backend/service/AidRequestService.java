@@ -17,6 +17,8 @@ import edu.cit.mayuela.relieflink_backend.repository.DonationRepository;
 import edu.cit.mayuela.relieflink_backend.repository.RequestStatusHistoryRepository;
 import edu.cit.mayuela.relieflink_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,7 @@ public class AidRequestService {
     private final RequestStatusHistoryRepository requestStatusHistoryRepository;
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
+    private final GeocodingService geocodingService;
 
     @Transactional
     public AidRequestResponse create(String email, AidRequestCreateRequest req) {
@@ -56,14 +59,24 @@ public class AidRequestService {
                     "Both latitude and longitude must be provided together, or both omitted");
         }
 
+        Double latitude = req.latitude();
+        Double longitude = req.longitude();
+        if (latitude == null && longitude == null) {
+            double[] geocoded = geocodingService.geocode(req.location()).orElse(null);
+            if (geocoded != null) {
+                latitude = geocoded[0];
+                longitude = geocoded[1];
+            }
+        }
+
         AidRequest request = AidRequest.builder()
                 .requester(requester)
                 .referenceNumber(generateReferenceNumber())
                 .title(req.title().trim())
                 .description(req.description().trim())
                 .location(req.location().trim())
-                .latitude(req.latitude())
-                .longitude(req.longitude())
+                .latitude(latitude)
+                .longitude(longitude)
                 .urgencyLevel(req.urgencyLevel())
                 .status(RequestStatus.PENDING_VERIFICATION)
                 .attachmentUrl(normalize(req.attachmentUrl()))
@@ -97,11 +110,22 @@ public class AidRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<AdminAidRequestResponse> getAdminRequests(RequestStatus status) {
-        List<AidRequest> requests = status == null
-                ? aidRequestRepository.findAllByOrderByCreatedAtDesc()
-                : aidRequestRepository.findByStatusOrderByCreatedAtDesc(status);
-        return requests.stream().map(this::toAdminResponse).toList();
+    public RequesterAidRequestResponse getMyRequest(String email, Long id) {
+        User requester = getUser(email);
+        AidRequest request = getRequest(id);
+        if (!request.getRequester().getId().equals(requester.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this aid request");
+        }
+        List<Donation> donations = donationRepository.findByAidRequestIdInOrderByCreatedAtDesc(List.of(request.getId()));
+        return toRequesterResponse(request, donations);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminAidRequestResponse> getAdminRequests(RequestStatus status, Pageable pageable) {
+        Page<AidRequest> requests = status == null
+                ? aidRequestRepository.findAllByOrderByCreatedAtDesc(pageable)
+                : aidRequestRepository.findByStatusOrderByCreatedAtDesc(status, pageable);
+        return requests.map(this::toAdminResponse);
     }
 
     @Transactional
@@ -163,13 +187,11 @@ public class AidRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<VerifiedAidRequestResponse> searchVerifiedRequests(String location, UrgencyLevel urgency,
-                                                                   String resourceType) {
+    public Page<VerifiedAidRequestResponse> searchVerifiedRequests(String location, UrgencyLevel urgency,
+                                                                   String resourceType, Pageable pageable) {
         return aidRequestRepository.searchVerified(VERIFIED_ACTIVE_STATUSES,
-                        normalize(location), urgency, normalize(resourceType))
-                .stream()
-                .map(this::toVerifiedResponse)
-                .toList();
+                        normalize(location), urgency, normalize(resourceType), pageable)
+                .map(this::toVerifiedResponse);
     }
 
     @Transactional(readOnly = true)

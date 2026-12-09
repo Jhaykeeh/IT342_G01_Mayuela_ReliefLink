@@ -40,7 +40,9 @@ export default function BrowseAidRequests() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [form, setForm] = useState(EMPTY_FILTERS);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [requests, setRequests] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const view = searchParams.get('view') === 'map' ? 'map' : 'list';
@@ -56,19 +58,23 @@ export default function BrowseAidRequests() {
     let active = true;
     setLoading(true);
     setError('');
-    const params = {};
+    const params = { page, size: 12, sort: 'createdAt,desc' };
     if (filters.location.trim()) params.location = filters.location.trim();
     if (filters.urgency) params.urgency = filters.urgency;
     if (filters.resourceType) params.resourceType = filters.resourceType;
 
     api.get('/api/requests/verified', { params })
-      .then((res) => { if (active) setRequests(res.data); })
+      .then((res) => {
+        if (!active) return;
+        setRequests(res.data.content || []);
+        setTotalPages(res.data.totalPages || 0);
+      })
       .catch((err) => {
         if (active) setError(err.response?.data?.message || 'Unable to load verified aid requests');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [filters]);
+  }, [filters, page]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -77,11 +83,13 @@ export default function BrowseAidRequests() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    setPage(0);
     setFilters({ ...form });
   };
 
   const resetFilters = () => {
     setForm(EMPTY_FILTERS);
+    setPage(0);
     setFilters({ ...EMPTY_FILTERS });
   };
 
@@ -206,6 +214,17 @@ export default function BrowseAidRequests() {
               </Card>
             );
           })}
+        </div>
+      )}
+      {!loading && !error && requests.length > 0 && totalPages > 1 && (
+        <div className="form-actions section-title">
+          <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+            Previous
+          </Button>
+          <span className="muted small">Page {page + 1} of {totalPages}</span>
+          <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+            Next
+          </Button>
         </div>
       )}
     </div>

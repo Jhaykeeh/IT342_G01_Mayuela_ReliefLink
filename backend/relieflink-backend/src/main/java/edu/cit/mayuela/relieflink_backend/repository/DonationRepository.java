@@ -32,14 +32,19 @@ public interface DonationRepository extends JpaRepository<Donation, Long> {
                                       Pageable pageable);
 
     @EntityGraph(attributePaths = {"aidRequest", "aidRequest.requester", "donor", "items"})
-    @Query("""
+    @Query(value = """
             SELECT d FROM Donation d
             WHERE (:status IS NULL OR d.status = :status)
               AND (:donationType IS NULL OR d.donationType = :donationType)
-            ORDER BY d.createdAt DESC
+            """,
+            countQuery = """
+            SELECT COUNT(d) FROM Donation d
+            WHERE (:status IS NULL OR d.status = :status)
+              AND (:donationType IS NULL OR d.donationType = :donationType)
             """)
-    List<Donation> findAllForMonitoring(@Param("status") DonationStatus status,
-                                        @Param("donationType") DonationType donationType);
+    Page<Donation> findAllForMonitoring(@Param("status") DonationStatus status,
+                                        @Param("donationType") DonationType donationType,
+                                        Pageable pageable);
 
     @EntityGraph(attributePaths = {"aidRequest", "donor", "items"})
     List<Donation> findByAidRequestIdInOrderByCreatedAtDesc(Collection<Long> requestIds);

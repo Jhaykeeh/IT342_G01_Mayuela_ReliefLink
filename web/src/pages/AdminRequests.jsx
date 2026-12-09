@@ -47,6 +47,8 @@ const isImageUrl = (value) => /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(val
 export default function AdminRequests() {
   const [activeStatus, setActiveStatus] = useState('PENDING_VERIFICATION');
   const [requests, setRequests] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -59,15 +61,20 @@ export default function AdminRequests() {
     let active = true;
     setLoading(true);
     setError('');
-    const params = activeStatus ? { status: activeStatus } : {};
+    const params = { page, size: 12, sort: 'createdAt,desc' };
+    if (activeStatus) params.status = activeStatus;
     api.get('/api/admin/requests', { params })
-      .then((res) => { if (active) setRequests(res.data); })
+      .then((res) => {
+        if (!active) return;
+        setRequests(res.data.content || []);
+        setTotalPages(res.data.totalPages || 0);
+      })
       .catch((err) => {
         if (active) setError(err.response?.data?.message || 'Unable to load aid requests');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [activeStatus, refreshKey]);
+  }, [activeStatus, refreshKey, page]);
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -241,7 +248,7 @@ export default function AdminRequests() {
             role="tab"
             aria-selected={activeStatus === tab.value}
             className={`filter-tab ${activeStatus === tab.value ? 'filter-tab--active' : ''}`.trim()}
-            onClick={() => { setActiveStatus(tab.value); closeDrawer(); }}
+            onClick={() => { setActiveStatus(tab.value); setPage(0); closeDrawer(); }}
           >
             {tab.label}
           </button>
@@ -267,7 +274,7 @@ export default function AdminRequests() {
                 <span className="request-queue-item__main">
                   <span className="request-queue-item__title">{request.title}</span>
                   <span className="muted small">
-                    {request.referenceNumber} · {request.requester.fullName} · {request.location}
+                    {request.referenceNumber} A� {request.requester.fullName} A� {request.location}
                   </span>
                 </span>
                 <span className="request-queue-item__meta">
@@ -278,6 +285,18 @@ export default function AdminRequests() {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {!loading && !error && requests.length > 0 && totalPages > 1 && (
+        <div className="form-actions section-title">
+          <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+            Previous
+          </Button>
+          <span className="muted small">Page {page + 1} of {totalPages}</span>
+          <Button type="button" variant="secondary" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}>
+            Next
+          </Button>
         </div>
       )}
 
